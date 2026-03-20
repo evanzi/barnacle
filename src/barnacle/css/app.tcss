@@ -1,0 +1,116 @@
+/* Barnacle - Main Application Styles */
+/* Colors are injected dynamically from the active theme */
+
+Screen {
+    layout: horizontal;
+}
+
+/* Sidebar */
+#sidebar {
+    width: 28;
+    height: 100%;
+    dock: left;
+}
+
+#sidebar.collapsed {
+    display: none;
+}
+
+#sidebar-scroll {
+    height: 100%;
+}
+
+#project-list {
+    height: auto;
+}
+
+#project-list > ListItem {
+    height: 1;
+    padding: 0 1;
+}
+
+#project-list > ListItem.selected-project {
+    text-style: bold;
+}
+
+.project-label {
+    width: 100%;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+/* Task area */
+#task-area {
+    height: 100%;
+    width: 1fr;
+}
+
+#task-header {
+    height: 1;
+    text-style: bold;
+    padding: 0 1;
+    width: 100%;
+}
+
+#task-list-view {
+    height: 1fr;
+}
+
+#task-list-view > ListItem {
+    height: 1;
+    padding: 0 1;
+}
+
+#task-list-view > ListItem:disabled {
+    height: 1;
+    padding: 0 0;
+}
+
+.task-label {
+    width: 100%;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+.task-completed {
+    text-style: strike;
+}
+
+.task-postponed {
+    text-style: italic;
+}
+
+/* Status bar */
+#status-bar {
+    dock: bottom;
+    height: 1;
+    padding: 0 1;
+}
+
+/* Add task dialog */
+#add-task-dialog {
+    width: 60;
+    height: auto;
+    padding: 1 2;
+    margin: 4 8;
+}
+
+#dialog-title {
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#dialog-hint {
+    margin-top: 1;
+}
+
+#task-content-input, #task-due-input {
+    margin-bottom: 1;
+}
+
+/* Footer */
+#footer-bar {
+    dock: bottom;
+    height: 1;
+    padding: 0 1;
+}

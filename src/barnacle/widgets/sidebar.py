@@ -1,0 +1,83 @@
+"""Project sidebar widget."""
+
+from __future__ import annotations
+
+from textual.app import ComposeResult
+from textual.containers import VerticalScroll
+from textual.message import Message
+from textual.reactive import reactive
+from textual.widget import Widget
+from textual.widgets import Label, ListItem, ListView
+
+from barnacle.models import Project
+
+
+class ProjectItem(ListItem):
+    """A single project entry in the sidebar."""
+
+    def __init__(self, project: Project) -> None:
+        super().__init__()
+        self.project = project
+        depth = 0
+        self._project_id = project.id
+        self._display_name = project.name
+
+    def compose(self) -> ComposeResult:
+        label = Label(self._display_name)
+        label.add_class("project-label")
+        yield label
+
+
+class ProjectSelected(Message):
+    """Emitted when a project is selected."""
+
+    def __init__(self, project_id: str, project_name: str) -> None:
+        super().__init__()
+        self.project_id = project_id
+        self.project_name = project_name
+
+
+class Sidebar(Widget):
+    """Project list sidebar."""
+
+    selected_id: reactive[str] = reactive("today")
+
+    def __init__(self, projects: list[Project] | None = None, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._projects = projects or []
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="sidebar-scroll"):
+            lv = ListView(id="project-list")
+            yield lv
+
+    def on_mount(self) -> None:
+        self.update_projects(self._projects)
+
+    def update_projects(self, projects: list[Project]) -> None:
+        self._projects = projects
+        list_view = self.query_one("#project-list", ListView)
+        list_view.clear()
+        for p in self._projects:
+            item = ProjectItem(p)
+            if p.id == self.selected_id:
+                item.add_class("selected-project")
+            list_view.append(item)
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        if isinstance(event.item, ProjectItem):
+            self.selected_id = event.item._project_id
+            self._highlight_selected()
+            self.post_message(
+                ProjectSelected(
+                    event.item._project_id,
+                    event.item._display_name,
+                )
+            )
+
+    def _highlight_selected(self) -> None:
+        for item in self.query(ProjectItem):
+            if item._project_id == self.selected_id:
+                item.add_class("selected-project")
+            else:
+                item.remove_class("selected-project")

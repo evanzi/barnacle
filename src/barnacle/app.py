@@ -1,0 +1,336 @@
+"""Main Barnacle application."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from textual.app import App, ComposeResult
+from textual.containers import Vertical
+from textual.widgets import Footer, Label
+from textual.timer import Timer
+
+from barnacle.api import TodoistClient
+from barnacle.config import Config
+from barnacle.models import AppState
+from barnacle.themes import Theme, get_theme
+from barnacle.widgets.dialogs import AddTaskDialog
+from barnacle.widgets.sidebar import ProjectSelected, Sidebar
+from barnacle.widgets.task_list import TaskList
+
+
+CSS_PATH = Path(__file__).parent / "css" / "app.tcss"
+
+
+class BarnacleApp(App):
+    """Todoist TUI sidebar."""
+
+    TITLE = "Barnacle"
+
+    BINDINGS = [
+        ("r", "refresh", "Refresh"),
+        ("a", "add_task", "Add Task"),
+        ("c", "complete_task", "Complete"),
+        ("p", "postpone_task", "Postpone"),
+        ("[", "toggle_sidebar", "Sidebar"),
+        ("q", "quit", "Quit"),
+    ]
+
+    def __init__(self, config: Config | None = None) -> None:
+        self._config = config or Config.load()
+        self._theme_colors = get_theme(self._config.theme)
+        super().__init__(css_path=CSS_PATH)
+        self._client: TodoistClient | None = None
+        self._state = AppState()
+        self._sidebar_visible = self._config.ui.show_sidebar
+        self._poll_timer: Timer | None = None
+
+    def compose(self) -> ComposeResult:
+        sidebar = Sidebar(id="sidebar")
+        if not self._sidebar_visible:
+            sidebar.add_class("collapsed")
+        yield sidebar
+        with Vertical(id="task-area"):
+            yield TaskList(id="task-list")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self._apply_theme()
+        token = Config.get_api_token()
+        if not token:
+            self.notify(
+                "Set TODOIST_API_TOKEN environment variable",
+                severity="error",
+                timeout=10,
+            )
+            return
+        self._client = TodoistClient(token)
+        self.run_worker(self._initial_load(), exclusive=True)
+
+        # Set up auto-poll if configured
+        if self._config.behavior.auto_poll_minutes > 0:
+            interval = self._config.behavior.auto_poll_minutes * 60
+            self._poll_timer = self.set_interval(interval, self._auto_refresh)
+
+    def _apply_theme(self) -> None:
+        t = self._theme_colors
+        self.dark = True
+
+        raw_css = f"""
+        Screen {{
+            background: {t.background};
+            color: {t.foreground};
+        }}
+
+        #sidebar {{
+            background: {t.surface_dim};
+            border-right: solid {t.border};
+            width: {self._config.ui.sidebar_width};
+        }}
+
+        #project-list > ListItem {{
+            background: {t.surface_dim};
+            color: {t.foreground};
+        }}
+
+        #project-list > ListItem.selected-project {{
+            color: {t.accent};
+        }}
+
+        #project-list > ListItem.-highlight {{
+            background: {t.highlight_bg};
+            color: {t.highlight_fg};
+        }}
+
+        #task-header {{
+            background: {t.surface};
+            color: {t.accent};
+        }}
+
+        #task-list-view {{
+            background: {t.background};
+        }}
+
+        #task-list-view > ListItem {{
+            background: {t.background};
+            color: {t.foreground};
+        }}
+
+        #task-list-view > ListItem.-highlight {{
+            background: {t.selection_bg};
+            color: {t.selection_fg};
+        }}
+
+        .section-header {{
+            color: {t.section_header};
+            text-style: bold;
+        }}
+
+        .task-completed {{
+            color: {t.completed};
+            text-style: strike;
+        }}
+
+        .task-postponed {{
+            color: {t.muted};
+            text-style: italic;
+        }}
+
+        .task-overdue {{
+            color: {t.overdue};
+        }}
+
+        .task-today {{
+            color: {t.today};
+        }}
+
+        .task-future {{
+            color: {t.future};
+        }}
+
+        .priority-urgent {{
+            color: {t.priority_urgent};
+        }}
+
+        .priority-high {{
+            color: {t.priority_high};
+        }}
+
+        .priority-medium {{
+            color: {t.priority_medium};
+        }}
+
+        Footer {{
+            background: {t.surface_dim};
+            color: {t.dim};
+        }}
+
+        FooterKey {{
+            background: {t.surface_dim};
+            color: {t.dim};
+        }}
+
+        #add-task-dialog {{
+            background: {t.surface};
+            border: solid {t.border};
+        }}
+
+        #dialog-title {{
+            color: {t.accent};
+        }}
+
+        #dialog-hint {{
+            color: {t.muted};
+        }}
+
+        Input {{
+            background: {t.surface_dim};
+            color: {t.foreground};
+            border: solid {t.border};
+        }}
+
+        Input:focus {{
+            border: solid {t.accent};
+        }}
+        """
+        self.stylesheet.add_source(raw_css)
+
+    async def _initial_load(self) -> None:
+        await self._do_refresh()
+        # Select the default view
+        default = self._config.ui.default_view
+        self._state.selected_project_id = default
+        sidebar = self.query_one("#sidebar", Sidebar)
+        sidebar.selected_id = default
+        self._update_task_display()
+
+    async def _do_refresh(self) -> None:
+        if not self._client:
+            return
+        self._state.is_loading = True
+
+        try:
+            self._state.projects = self._client.fetch_projects()
+            self._state.sections = self._client.fetch_sections()
+            self._state.tasks = self._client.fetch_tasks()
+
+            # Clear pending states on refresh
+            for t in self._state.tasks:
+                t.pending_complete = False
+                t.pending_postpone = False
+
+            sidebar = self.query_one("#sidebar", Sidebar)
+            sidebar.update_projects(self._state.projects)
+            self._update_task_display()
+
+            from datetime import datetime
+            self._state.last_sync = datetime.now().strftime("%H:%M:%S")
+            self.notify(f"Synced at {self._state.last_sync}", timeout=2)
+        except Exception as e:
+            self.notify(f"Sync failed: {e}", severity="error", timeout=5)
+        finally:
+            self._state.is_loading = False
+
+    def _auto_refresh(self) -> None:
+        self.run_worker(self._do_refresh(), exclusive=True)
+
+    def _update_task_display(self) -> None:
+        pid = self._state.selected_project_id
+        tasks = self._state.get_tasks_for_project(pid)
+        sections = self._state.get_sections_for_project(pid) if pid not in ("today", "inbox") else []
+
+        # Find header name
+        header = "Today"
+        for p in self._state.projects:
+            if p.id == pid:
+                header = p.name
+                break
+
+        task_list = self.query_one("#task-list", TaskList)
+        task_list.update_tasks(tasks, sections, header)
+
+    def on_project_selected(self, event: ProjectSelected) -> None:
+        self._state.selected_project_id = event.project_id
+        self._update_task_display()
+
+    def action_refresh(self) -> None:
+        self.run_worker(self._do_refresh(), exclusive=True)
+
+    def action_toggle_sidebar(self) -> None:
+        sidebar = self.query_one("#sidebar")
+        self._sidebar_visible = not self._sidebar_visible
+        if self._sidebar_visible:
+            sidebar.remove_class("collapsed")
+        else:
+            sidebar.add_class("collapsed")
+
+    def action_complete_task(self) -> None:
+        task_list = self.query_one("#task-list", TaskList)
+        task = task_list.get_selected_task()
+        if not task or task.pending_complete:
+            return
+        task.pending_complete = True
+        self._update_task_display()
+        if self._client:
+            self.run_worker(self._do_complete(task.id))
+
+    async def _do_complete(self, task_id: str) -> None:
+        if self._client:
+            success = self._client.complete_task(task_id)
+            if not success:
+                self.notify("Failed to complete task", severity="error")
+
+    def action_postpone_task(self) -> None:
+        task_list = self.query_one("#task-list", TaskList)
+        task = task_list.get_selected_task()
+        if not task or task.pending_postpone or task.pending_complete:
+            return
+        task.pending_postpone = True
+        self._update_task_display()
+        if self._client:
+            due_string = self._config.behavior.postpone_default
+            self.run_worker(self._do_postpone(task.id, due_string))
+
+    async def _do_postpone(self, task_id: str, due_string: str) -> None:
+        if self._client:
+            success = self._client.postpone_task(task_id, due_string)
+            if not success:
+                self.notify("Failed to postpone task", severity="error")
+
+    def action_add_task(self) -> None:
+        header = "Today"
+        for p in self._state.projects:
+            if p.id == self._state.selected_project_id:
+                header = p.name
+                break
+        self.push_screen(AddTaskDialog(header), self._on_task_added)
+
+    def _on_task_added(self, result: str | None) -> None:
+        if not result or not self._client:
+            return
+
+        if "|||" in result:
+            content, due = result.split("|||", 1)
+        else:
+            content = result
+            due = None
+
+        pid = self._state.selected_project_id
+        project_id = pid if pid not in ("today", "inbox") else None
+
+        self.run_worker(self._do_add_task(content, project_id, due))
+
+    async def _do_add_task(
+        self,
+        content: str,
+        project_id: str | None,
+        due: str | None,
+    ) -> None:
+        if not self._client:
+            return
+        task = self._client.add_task(content, project_id, due)
+        if task:
+            self._state.tasks.append(task)
+            self._update_task_display()
+            self.notify("Task added", timeout=2)
+        else:
+            self.notify("Failed to add task", severity="error")
