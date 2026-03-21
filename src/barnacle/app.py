@@ -17,7 +17,10 @@ from barnacle.config import Config
 from barnacle.models import AppState
 from barnacle.themes import Theme, get_theme, available_themes
 
-from barnacle.widgets.dialogs import AddTaskDialog, MoveTaskDialog, TagTaskDialog
+from barnacle.widgets.dialogs import (
+    AddTaskDialog, MoveTaskDialog, TagTaskDialog,
+    CreateLabelDialog, DeleteLabelDialog,
+)
 from barnacle.widgets.footer import BarnacleFooter
 from barnacle.widgets.sidebar import ProjectSelected, Sidebar
 from barnacle.widgets.task_list import TaskList
@@ -114,11 +117,16 @@ class BarnacleApp(App):
             self._poll_timer = self.set_interval(interval, self._auto_refresh)
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
-        # 1. Label
+        # 1. Label management
         yield SystemCommand(
-            "Label",
-            "Toggle labels on the selected task",
-            self.action_tag_task,
+            "Create Label",
+            "Create a new Todoist label",
+            self.action_create_label,
+        )
+        yield SystemCommand(
+            "Delete Label",
+            "Delete an existing Todoist label",
+            self.action_delete_label,
         )
         # 2. Keys
         if screen.query("HelpPanel"):
@@ -625,6 +633,72 @@ class BarnacleApp(App):
             success = self._client.set_task_labels(task_id, labels)
             if not success:
                 self.notify("Failed to update labels", severity="error")
+
+    def action_create_label(self) -> None:
+        self.push_screen(CreateLabelDialog(), self._on_label_created)
+
+    def _on_label_created(self, name: str | None) -> None:
+        if not name or not self._client:
+            return
+        # Check for duplicates
+        if any(l.name == name for l in self._state.labels):
+            self.notify(f"Label @{name} already exists", timeout=3)
+            return
+        self.run_worker(self._do_create_label(name))
+
+    async def _do_create_label(self, name: str) -> None:
+        if not self._client:
+            return
+        label = self._client.create_label(name)
+        if label:
+            self._state.labels.append(label)
+            # Update sidebar with new favorite labels
+            sidebar = self.query_one("#sidebar", Sidebar)
+            fav_labels = [l for l in self._state.labels if l.is_favorite]
+            sidebar.update_projects(self._state.projects, fav_labels)
+            self.notify(f"Created @{name}", timeout=2)
+        else:
+            self.notify("Failed to create label", severity="error")
+
+    def action_delete_label(self) -> None:
+        labels = sorted(
+            [(l.id, l.name) for l in self._state.labels],
+            key=lambda x: x[1],
+        )
+        if not labels:
+            self.notify("No labels to delete", timeout=2)
+            return
+        self.push_screen(DeleteLabelDialog(labels), self._on_label_deleted)
+
+    def _on_label_deleted(self, label_id: str | None) -> None:
+        if not label_id or not self._client:
+            return
+        # Find label name for notification
+        label_name = label_id
+        for l in self._state.labels:
+            if l.id == label_id:
+                label_name = l.name
+                break
+        self.run_worker(self._do_delete_label(label_id, label_name))
+
+    async def _do_delete_label(self, label_id: str, label_name: str) -> None:
+        if not self._client:
+            return
+        success = self._client.delete_label(label_id)
+        if success:
+            self._state.labels = [l for l in self._state.labels if l.id != label_id]
+            # Remove label from all tasks locally
+            for t in self._state.tasks:
+                if label_name in t.labels:
+                    t.labels.remove(label_name)
+            # Update sidebar
+            sidebar = self.query_one("#sidebar", Sidebar)
+            fav_labels = [l for l in self._state.labels if l.is_favorite]
+            sidebar.update_projects(self._state.projects, fav_labels)
+            self._update_task_display()
+            self.notify(f"Deleted @{label_name}", timeout=2)
+        else:
+            self.notify("Failed to delete label", severity="error")
 
     def action_add_task(self) -> None:
         header = "Today"

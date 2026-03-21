@@ -164,3 +164,72 @@ class TagTaskDialog(ModalScreen[list | None]):
 
     def action_cancel(self) -> None:
         self.dismiss(self._changes if self._changes else None)
+
+
+class CreateLabelDialog(ModalScreen[str | None]):
+    """Dialog for creating a new label."""
+
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="add-task-dialog"):
+            yield Label("Create Label", id="dialog-title")
+            yield Input(placeholder="Label name...", id="label-name-input")
+            yield Label("Enter to create, Escape to cancel", id="dialog-hint")
+
+    def on_mount(self) -> None:
+        self.query_one("#label-name-input", Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        name = self.query_one("#label-name-input", Input).value.strip()
+        self.dismiss(name if name else None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class DeleteLabelChoice(ListItem):
+    """A label option in the delete dialog."""
+
+    def __init__(self, label_id: str, label_name: str) -> None:
+        super().__init__()
+        self.label_id = label_id
+        self.label_name = label_name
+
+    def compose(self) -> ComposeResult:
+        yield Label(f"  @{self.label_name}", markup=False)
+
+
+class DeleteLabelDialog(ModalScreen[str | None]):
+    """Dialog for deleting a label."""
+
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+    ]
+
+    def __init__(self, labels: list[tuple[str, str]]) -> None:
+        super().__init__()
+        self._labels = labels  # list of (id, name)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="move-task-dialog"):
+            yield Label("Delete Label", id="dialog-title")
+            yield Label("Select label to delete:", id="dialog-hint")
+            lv = ListView(id="move-project-list")
+            yield lv
+
+    def on_mount(self) -> None:
+        lv = self.query_one("#move-project-list", ListView)
+        for lid, lname in self._labels:
+            lv.append(DeleteLabelChoice(lid, lname))
+        lv.index = 0
+        lv.focus()
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        if isinstance(event.item, DeleteLabelChoice):
+            self.dismiss(event.item.label_id)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)

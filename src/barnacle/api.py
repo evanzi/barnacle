@@ -114,6 +114,20 @@ class TodoistClient:
         except Exception:
             return False
 
+    def create_label(self, name: str) -> TodoistLabel | None:
+        try:
+            l = self._api.add_label(name=name)
+            return TodoistLabel(id=l.id, name=l.name, order=l.order, is_favorite=l.is_favorite)
+        except Exception:
+            return None
+
+    def delete_label(self, label_id: str) -> bool:
+        try:
+            self._api.delete_label(label_id)
+            return True
+        except Exception:
+            return False
+
     def set_due_today(self, task_id: str) -> bool:
         try:
             self._api.update_task(task_id, due_string="today")
