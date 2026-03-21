@@ -411,10 +411,13 @@ class BarnacleApp(App):
         elif pid not in ("today",) and not pid.startswith("label:"):
             sections = self._state.get_sections_for_project(pid)
 
-        for p in self._state.projects:
-            if p.id == pid:
-                header = p.name
-                break
+        if pid.startswith("label:"):
+            header = f"@{pid[6:]}"
+        else:
+            for p in self._state.projects:
+                if p.id == pid:
+                    header = p.name
+                    break
 
         task_list = self.query_one("#task-list", TaskList)
         if date_groups is not None:
