@@ -344,12 +344,13 @@ class BarnacleApp(App):
         self.stylesheet.add_source(raw_css, read_from="barnacle-theme")
 
     def switch_theme(self, theme_name: str) -> None:
-        """Switch to a different theme at runtime."""
+        """Switch to a different theme at runtime and persist to config."""
         self._theme_colors = get_theme(theme_name)
         self._register_textual_theme()
         raw_css = self._build_theme_css(self._theme_colors)
         self.stylesheet.add_source(raw_css, read_from="barnacle-theme")
         self.refresh_css(animate=False)
+        self._config.save_theme(theme_name)
         self.notify(f"Theme: {theme_name}", timeout=2)
 
     async def _initial_load(self) -> None:

@@ -147,6 +147,25 @@ class Config:
             theme = Theme(name=name, **{f: colors[f] for f in THEME_FIELDS})
             register_theme(theme)
 
+    def save_theme(self, theme_name: str, path: Path | None = None) -> None:
+        """Update the theme line in the config file, preserving all other content."""
+        import re
+
+        path = path or DEFAULT_CONFIG_FILE
+        if not path.exists():
+            return
+
+        content = path.read_text()
+        updated = re.sub(
+            r'^theme\s*=\s*"[^"]*"',
+            f'theme = "{theme_name}"',
+            content,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        path.write_text(updated)
+        self.theme = theme_name
+
     @classmethod
     def _create_default(cls, path: Path) -> Config:
         path.parent.mkdir(parents=True, exist_ok=True)
