@@ -49,6 +49,14 @@ class Section:
 
 
 @dataclass
+class TodoistLabel:
+    id: str
+    name: str
+    order: int = 0
+    is_favorite: bool = False
+
+
+@dataclass
 class Task:
     id: str
     content: str
@@ -62,6 +70,7 @@ class Task:
     is_completed: bool = False
     order: int = 0
     created_at: str = ""
+    labels: list[str] = field(default_factory=list)
 
     # Local UI state (not persisted to API)
     pending_complete: bool = False
@@ -75,6 +84,7 @@ class AppState:
     projects: list[Project] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     tasks: list[Task] = field(default_factory=list)
+    labels: list[TodoistLabel] = field(default_factory=list)
     selected_project_id: str = "today"
     is_loading: bool = False
     last_sync: str = ""
@@ -90,10 +100,21 @@ class AppState:
             return self._get_today_tasks()
         if project_id == "upcoming":
             return self._get_upcoming_tasks()
+        if project_id.startswith("label:"):
+            return self._get_tasks_by_label(project_id[6:])
         return sorted(
             [t for t in self.tasks if t.project_id == project_id and not t.is_completed],
             key=lambda t: (t.section_id or "", t.order),
         )
+
+    def _get_tasks_by_label(self, label_name: str) -> list[Task]:
+        result = []
+        for t in self.tasks:
+            if t.is_completed:
+                continue
+            if label_name in t.labels:
+                result.append(t)
+        return sorted(result, key=lambda t: (t.due_date or "9999", t.order))
 
     def _get_today_tasks(self) -> list[Task]:
         from datetime import date

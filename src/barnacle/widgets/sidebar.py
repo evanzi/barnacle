@@ -9,7 +9,7 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Label, ListItem, ListView
 
-from barnacle.models import Project
+from barnacle.models import Project, TodoistLabel
 from barnacle.widgets.wrap_list import WrapListView
 
 VIRTUAL_IDS = {"today", "upcoming"}
@@ -92,21 +92,27 @@ class Sidebar(Widget):
     def on_mount(self) -> None:
         self.update_projects(self._projects)
 
-    def update_projects(self, projects: list[Project]) -> None:
+    def update_projects(
+        self,
+        projects: list[Project],
+        favorite_labels: list[TodoistLabel] | None = None,
+    ) -> None:
         self._projects = projects
         list_view = self.query_one("#project-list", ListView)
         list_view.clear()
 
+        fav_labels = favorite_labels or []
+
         # Split into groups
         virtual = []
-        favorites = []
+        fav_projects = []
         regular = []
 
         for p in projects:
             if p.id in VIRTUAL_IDS:
                 virtual.append(p)
             elif p.is_favorite:
-                favorites.append(p)
+                fav_projects.append(p)
             else:
                 regular.append(p)
 
@@ -117,12 +123,22 @@ class Sidebar(Widget):
                 item.add_class("selected-project")
             list_view.append(item)
 
-        # Separator + Favorites
-        if favorites:
+        # Separator + Favorites (projects then labels)
+        if fav_projects or fav_labels:
             list_view.append(SidebarSeparator())
-            for p in favorites:
+            for p in fav_projects:
                 item = ProjectItem(p)
                 if p.id == self.selected_id:
+                    item.add_class("selected-project")
+                list_view.append(item)
+            for label in sorted(fav_labels, key=lambda l: l.order):
+                label_project = Project(
+                    id=f"label:{label.name}",
+                    name=f"@{label.name}",
+                    is_favorite=True,
+                )
+                item = ProjectItem(label_project)
+                if label_project.id == self.selected_id:
                     item.add_class("selected-project")
                 list_view.append(item)
 

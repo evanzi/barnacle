@@ -361,6 +361,7 @@ class BarnacleApp(App):
             self._state.projects = self._client.fetch_projects()
             self._state.sections = self._client.fetch_sections()
             self._state.tasks = self._client.fetch_tasks()
+            self._state.labels = self._client.fetch_labels()
 
             # Clear pending states on refresh
             for t in self._state.tasks:
@@ -368,7 +369,8 @@ class BarnacleApp(App):
                 t.pending_postpone = False
 
             sidebar = self.query_one("#sidebar", Sidebar)
-            sidebar.update_projects(self._state.projects)
+            fav_labels = [l for l in self._state.labels if l.is_favorite]
+            sidebar.update_projects(self._state.projects, fav_labels)
             self._update_task_display()
 
             from datetime import datetime
@@ -393,7 +395,7 @@ class BarnacleApp(App):
 
         if pid == "upcoming":
             date_groups = self._state.get_upcoming_date_groups()
-        elif pid not in ("today",):
+        elif pid not in ("today",) and not pid.startswith("label:"):
             sections = self._state.get_sections_for_project(pid)
 
         for p in self._state.projects:
@@ -509,7 +511,7 @@ class BarnacleApp(App):
         # Build list of target projects (exclude Today virtual view and current project)
         targets = []
         for p in self._state.projects:
-            if p.id in ("today", "upcoming"):
+            if p.id in ("today", "upcoming") or p.id.startswith("label:"):
                 continue
             if p.id == task.project_id:
                 continue
@@ -571,7 +573,7 @@ class BarnacleApp(App):
             due = None
 
         pid = self._state.selected_project_id
-        project_id = pid if pid not in ("today", "upcoming", "inbox") else None
+        project_id = pid if pid not in ("today", "upcoming", "inbox") and not pid.startswith("label:") else None
 
         self.run_worker(self._do_add_task(content, project_id, due))
 

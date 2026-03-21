@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from todoist_api_python.api import TodoistAPI
 
-from barnacle.models import Priority, Project, Section, Task
+from barnacle.models import Priority, Project, Section, Task, TodoistLabel
 
 
 class TodoistClient:
@@ -57,6 +57,18 @@ class TodoistClient:
                 order=s.order,
             )
             for s in raw
+        ]
+
+    def fetch_labels(self) -> list[TodoistLabel]:
+        raw = self._collect_pages(self._api.get_labels())
+        return [
+            TodoistLabel(
+                id=l.id,
+                name=l.name,
+                order=l.order,
+                is_favorite=l.is_favorite,
+            )
+            for l in raw
         ]
 
     def fetch_tasks(self) -> list[Task]:
@@ -130,4 +142,5 @@ class TodoistClient:
             due_string=due_string,
             order=t.order,
             created_at=str(t.created_at) if t.created_at else "",
+            labels=list(t.labels) if t.labels else [],
         )
