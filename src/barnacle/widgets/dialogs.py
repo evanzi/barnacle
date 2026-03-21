@@ -6,7 +6,7 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
-from textual.widgets import Input, Label
+from textual.widgets import Input, Label, ListView, ListItem
 
 
 class AddTaskDialog(ModalScreen[str | None]):
@@ -41,6 +41,56 @@ class AddTaskDialog(ModalScreen[str | None]):
                 self.dismiss(f"{content}|||{due}" if due else content)
             else:
                 self.dismiss(None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class ProjectChoice(ListItem):
+    """A project option in the move dialog."""
+
+    def __init__(self, project_id: str, project_name: str) -> None:
+        super().__init__()
+        self.project_id = project_id
+        self.project_name = project_name
+
+    def compose(self) -> ComposeResult:
+        yield Label(f"  {self.project_name}", markup=False)
+
+
+class MoveTaskDialog(ModalScreen[str | None]):
+    """Dialog for moving a task to a different project."""
+
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+    ]
+
+    def __init__(
+        self,
+        task_name: str,
+        projects: list[tuple[str, str]],
+    ) -> None:
+        super().__init__()
+        self._task_name = task_name
+        self._projects = projects
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="move-task-dialog"):
+            truncated = self._task_name[:50] + ("..." if len(self._task_name) > 50 else "")
+            yield Label(f"Move: {truncated}", id="dialog-title")
+            yield Label("Select destination project:", id="dialog-hint")
+            lv = ListView(id="move-project-list")
+            yield lv
+
+    def on_mount(self) -> None:
+        lv = self.query_one("#move-project-list", ListView)
+        for pid, pname in self._projects:
+            lv.append(ProjectChoice(pid, pname))
+        lv.focus()
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        if isinstance(event.item, ProjectChoice):
+            self.dismiss(event.item.project_id)
 
     def action_cancel(self) -> None:
         self.dismiss(None)

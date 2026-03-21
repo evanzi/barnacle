@@ -6,7 +6,7 @@ from pathlib import Path
 
 from textual.app import App, ComposeResult
 from textual.containers import Vertical
-from textual.widgets import Footer, Label, ListView
+from textual.widgets import Label, ListView
 from textual.timer import Timer
 
 from barnacle.api import TodoistClient
@@ -15,7 +15,8 @@ from barnacle.models import AppState
 from barnacle.themes import Theme, get_theme, available_themes
 
 from textual.command import Provider, Hit, Hits
-from barnacle.widgets.dialogs import AddTaskDialog
+from barnacle.widgets.dialogs import AddTaskDialog, MoveTaskDialog
+from barnacle.widgets.footer import BarnacleFooter
 from barnacle.widgets.sidebar import ProjectSelected, Sidebar
 from barnacle.widgets.task_list import TaskList
 
@@ -53,17 +54,20 @@ class BarnacleApp(App):
     COMMANDS = App.COMMANDS | {ThemeCommands}
 
     BINDINGS = [
-        ("r", "refresh", "Refresh"),
-        ("a", "add_task", "Add Task"),
-        ("t", "set_today", "Today"),
-        ("c", "complete_task", "Complete"),
-        ("p", "postpone_task", "Postpone"),
-        ("[", "toggle_sidebar", "Sidebar"),
-        ("less_than_sign", "shrink_sidebar", "Narrow"),
-        ("greater_than_sign", "grow_sidebar", "Widen"),
+        # Task actions (shown in footer row 1)
+        ("a", "add_task"),
+        ("m", "move_task"),
+        ("c", "complete_task"),
+        ("t", "set_today"),
+        ("p", "postpone_task"),
+        # Navigation (shown in footer row 2)
+        ("r", "refresh"),
+        ("[", "toggle_sidebar"),
+        ("less_than_sign", "shrink_sidebar"),
+        ("greater_than_sign", "grow_sidebar"),
         ("left", "focus_sidebar"),
         ("right", "focus_tasks"),
-        ("q", "quit", "Quit"),
+        ("q", "quit"),
     ]
 
     def __init__(self, config: Config | None = None) -> None:
@@ -83,7 +87,7 @@ class BarnacleApp(App):
         yield sidebar
         with Vertical(id="task-area"):
             yield TaskList(id="task-list")
-        yield Footer()
+        yield BarnacleFooter()
 
     def on_mount(self) -> None:
         self._apply_theme()
@@ -201,17 +205,28 @@ class BarnacleApp(App):
             color: {t.priority_medium};
         }}
 
-        Footer {{
+        BarnacleFooter {{
             background: {t.surface_dim};
-            color: {t.dim};
         }}
 
-        FooterKey {{
+        #footer-row-1 {{
             background: {t.surface_dim};
-            color: {t.dim};
         }}
 
-        #add-task-dialog {{
+        #footer-row-2 {{
+            background: {t.surface_dim};
+        }}
+
+        #footer-sep {{
+            background: {t.border};
+        }}
+
+        #footer-actions, #footer-nav {{
+            color: {t.dim};
+            width: 1fr;
+        }}
+
+        #add-task-dialog, #move-task-dialog {{
             background: {t.surface};
             border: solid {t.border};
         }}
@@ -232,6 +247,23 @@ class BarnacleApp(App):
 
         Input:focus {{
             border: solid {t.accent};
+        }}
+
+        #move-project-list {{
+            height: auto;
+            max-height: 12;
+            background: {t.surface};
+        }}
+
+        #move-project-list > ListItem {{
+            height: 1;
+            background: {t.surface};
+            color: {t.foreground};
+        }}
+
+        #move-project-list > ListItem.-highlight {{
+            background: {t.selection_bg};
+            color: {t.selection_fg};
         }}
         """
 
@@ -265,6 +297,22 @@ class BarnacleApp(App):
         for w in ("#task-area", "#task-list-view"):
             try:
                 self.query_one(w).styles.background = t.background
+            except Exception:
+                pass
+
+        # Footer
+        for w in ("BarnacleFooter", "#footer-row-1", "#footer-row-2"):
+            try:
+                self.query_one(w).styles.background = t.surface_dim
+            except Exception:
+                pass
+        try:
+            self.query_one("#footer-sep").styles.background = t.border
+        except Exception:
+            pass
+        for w in ("#footer-actions", "#footer-nav"):
+            try:
+                self.query_one(w).styles.color = t.dim
             except Exception:
                 pass
 
@@ -417,6 +465,58 @@ class BarnacleApp(App):
             success = self._client.set_due_today(task_id)
             if not success:
                 self.notify("Failed to set task to today", severity="error")
+
+    def action_move_task(self) -> None:
+        task_list = self.query_one("#task-list", TaskList)
+        task = task_list.get_selected_task()
+        if not task or task.pending_complete:
+            return
+
+        # Build list of target projects (exclude Today virtual view and current project)
+        targets = []
+        for p in self._state.projects:
+            if p.id == "today":
+                continue
+            if p.id == task.project_id:
+                continue
+            targets.append((p.id, p.name))
+
+        if not targets:
+            self.notify("No other projects to move to", timeout=2)
+            return
+
+        self.push_screen(
+            MoveTaskDialog(task.content, targets),
+            partial(self._on_task_moved, task.id),
+        )
+
+    def _on_task_moved(self, task_id: str, project_id: str | None) -> None:
+        if not project_id or not self._client:
+            return
+
+        # Optimistic update: change the task's project_id locally
+        for t in self._state.tasks:
+            if t.id == task_id:
+                t.project_id = project_id
+                break
+
+        self._update_task_display()
+
+        # Find project name for notification
+        pname = project_id
+        for p in self._state.projects:
+            if p.id == project_id:
+                pname = p.name
+                break
+
+        self.notify(f"Moved to {pname}", timeout=2)
+        self.run_worker(self._do_move_task(task_id, project_id))
+
+    async def _do_move_task(self, task_id: str, project_id: str) -> None:
+        if self._client:
+            success = self._client.move_task(task_id, project_id)
+            if not success:
+                self.notify("Failed to move task", severity="error")
 
     def action_add_task(self) -> None:
         header = "Today"

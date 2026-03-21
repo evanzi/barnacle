@@ -87,8 +87,8 @@ Screen {
     padding: 0 1;
 }
 
-/* Add task dialog */
-#add-task-dialog {
+/* Dialogs */
+#add-task-dialog, #move-task-dialog {
     width: 60;
     height: auto;
     padding: 1 2;
@@ -101,16 +101,19 @@ Screen {
 }
 
 #dialog-hint {
-    margin-top: 1;
+    margin-top: 0;
+    margin-bottom: 1;
 }
 
 #task-content-input, #task-due-input {
     margin-bottom: 1;
 }
 
-/* Footer */
-#footer-bar {
-    dock: bottom;
+#move-project-list {
+    height: auto;
+    max-height: 12;
+}
+
+#move-project-list > ListItem {
     height: 1;
-    padding: 0 1;
 }
