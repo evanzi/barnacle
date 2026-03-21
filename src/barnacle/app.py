@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from textual.app import App, ComposeResult
+from collections.abc import Iterable
+
+from textual.app import App, ComposeResult, SystemCommand
 from textual.containers import Vertical
+from textual.screen import Screen
 from textual.widgets import Label, ListView
 from textual.timer import Timer
 
@@ -14,7 +17,6 @@ from barnacle.config import Config
 from barnacle.models import AppState
 from barnacle.themes import Theme, get_theme, available_themes
 
-from textual.command import Provider, Hit, Hits
 from barnacle.widgets.dialogs import AddTaskDialog, MoveTaskDialog, TagTaskDialog
 from barnacle.widgets.footer import BarnacleFooter
 from barnacle.widgets.sidebar import ProjectSelected, Sidebar
@@ -27,23 +29,6 @@ SIDEBAR_MAX_WIDTH = 50
 SIDEBAR_STEP = 2
 
 
-class ThemeCommands(Provider):
-    """Command palette provider for switching Barnacle themes."""
-
-    async def search(self, query: str) -> Hits:
-        matcher = self.matcher(query)
-        for name in available_themes():
-            label = f"Theme: {name.title()}"
-            score = matcher.match(label)
-            if score > 0:
-                yield Hit(
-                    score,
-                    matcher.highlight(label),
-                    partial(self.app.switch_theme, name),
-                    help=f"Switch to {name} theme",
-                )
-
-
 from functools import partial  # noqa: E402
 
 
@@ -51,7 +36,6 @@ class BarnacleApp(App):
     """Todoist TUI sidebar."""
 
     TITLE = "Barnacle"
-    COMMANDS = App.COMMANDS | {ThemeCommands}
 
     BINDINGS = [
         # Task actions (shown in footer row 1)
@@ -91,6 +75,23 @@ class BarnacleApp(App):
         yield BarnacleFooter()
 
     def on_mount(self) -> None:
+        # Register a transparent Textual-level theme so it doesn't
+        # override our CSS colors with its own palette
+        from textual.theme import Theme as TextualTheme
+        self.register_theme(
+            TextualTheme(
+                name="barnacle-transparent",
+                primary="ansi_default",
+                secondary="ansi_default",
+                background="ansi_default",
+                surface="ansi_default",
+                panel="ansi_default",
+                foreground="ansi_default",
+                boost="ansi_default",
+                dark=True,
+            )
+        )
+        self.theme = "barnacle-transparent"
         self._apply_theme()
         token = Config.get_api_token()
         if not token:
@@ -107,6 +108,53 @@ class BarnacleApp(App):
         if self._config.behavior.auto_poll_minutes > 0:
             interval = self._config.behavior.auto_poll_minutes * 60
             self._poll_timer = self.set_interval(interval, self._auto_refresh)
+
+    def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
+        # Label (open label dialog for selected task)
+        yield SystemCommand(
+            "Label",
+            "Toggle labels on the selected task",
+            self.action_tag_task,
+        )
+        # Theme switchers
+        for name in available_themes():
+            yield SystemCommand(
+                f"Theme: {name.title()}",
+                f"Switch to the {name} theme",
+                partial(self.switch_theme, name),
+            )
+        # Maximize/Minimize
+        if screen.maximized is not None:
+            yield SystemCommand(
+                "Minimize",
+                "Restore the widget to normal size",
+                screen.action_minimize,
+            )
+        elif screen.focused is not None and screen.focused.allow_maximize:
+            yield SystemCommand(
+                "Maximize",
+                "Maximize the focused widget",
+                screen.action_maximize,
+            )
+        # Keys
+        if screen.query("HelpPanel"):
+            yield SystemCommand(
+                "Keys",
+                "Hide the keys and help panel",
+                self.action_hide_help_panel,
+            )
+        else:
+            yield SystemCommand(
+                "Keys",
+                "Show help for keys and focused widget",
+                self.action_show_help_panel,
+            )
+        # Quit
+        yield SystemCommand(
+            "Quit",
+            "Quit Barnacle",
+            self.action_quit,
+        )
 
     def _build_theme_css(self, theme: Theme) -> str:
         t = theme
