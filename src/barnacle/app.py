@@ -289,71 +289,14 @@ class BarnacleApp(App):
     def _apply_theme(self) -> None:
         self.dark = True
         raw_css = self._build_theme_css(self._theme_colors)
-        self.stylesheet.add_source(raw_css)
+        self.stylesheet.add_source(raw_css, read_from="barnacle-theme")
 
     def switch_theme(self, theme_name: str) -> None:
         """Switch to a different theme at runtime."""
         self._theme_colors = get_theme(theme_name)
-        t = self._theme_colors
-
-        # Apply colors to all major containers
-        self.screen.styles.background = t.background
-        self.screen.styles.color = t.foreground
-
-        sidebar = self.query_one("#sidebar")
-        sidebar.styles.background = t.surface_dim
-        sidebar.styles.border_right = ("solid", t.border)
-
-        for w in ("#sidebar-scroll", "#project-list"):
-            try:
-                self.query_one(w).styles.background = t.surface_dim
-            except Exception:
-                pass
-
-        self.query_one("#task-header").styles.background = t.surface
-        self.query_one("#task-header").styles.color = t.accent
-
-        for w in ("#task-area", "#task-list-view"):
-            try:
-                self.query_one(w).styles.background = t.background
-            except Exception:
-                pass
-
-        # Update all project list items
-        from textual.widgets import ListItem
-        for item in self.query("#project-list > ListItem"):
-            item.styles.background = t.surface_dim
-            item.styles.color = t.foreground
-
-        # Update all task list items
-        for item in self.query("#task-list-view > ListItem"):
-            item.styles.background = t.background
-            item.styles.color = t.foreground
-
-        # Footer
-        for w in ("BarnacleFooter", "#footer-row-1", "#footer-row-2"):
-            try:
-                self.query_one(w).styles.background = t.surface_dim
-            except Exception:
-                pass
-        try:
-            self.query_one("#footer-row-2").styles.background = t.surface
-        except Exception:
-            pass
-        try:
-            self.query_one("#footer-actions").styles.color = t.accent
-        except Exception:
-            pass
-        try:
-            self.query_one("#footer-nav").styles.color = t.dim
-        except Exception:
-            pass
-
-        # Re-add theme CSS so new items (after refresh) also get themed
         raw_css = self._build_theme_css(self._theme_colors)
-        self.stylesheet.add_source(raw_css)
-
-        self.refresh(layout=True)
+        self.stylesheet.add_source(raw_css, read_from="barnacle-theme")
+        self.refresh_css(animate=False)
         self.notify(f"Theme: {theme_name}", timeout=2)
 
     async def _initial_load(self) -> None:
@@ -580,41 +523,43 @@ class BarnacleApp(App):
         if not task or task.pending_complete:
             return
 
-        # Get all label names sorted alphabetically
         all_labels = sorted([l.name for l in self._state.labels])
         if not all_labels:
             self.notify("No labels found", timeout=2)
             return
 
         self.push_screen(
-            TagTaskDialog(task.content, all_labels, task.labels),
-            partial(self._on_task_tagged, task.id, task.labels),
+            TagTaskDialog(task.content, all_labels, list(task.labels)),
+            partial(self._on_labels_changed, task.id),
         )
 
-    def _on_task_tagged(
-        self, task_id: str, current_labels: list[str], label_name: str | None
+    def _on_labels_changed(
+        self, task_id: str, changes: list[tuple[str, str]] | None
     ) -> None:
-        if not label_name or not self._client:
+        if not changes or not self._client:
             return
 
-        # Optimistic update
+        # Apply changes to local task state
         for t in self._state.tasks:
             if t.id == task_id:
-                if label_name not in t.labels:
-                    t.labels.append(label_name)
+                for action, label_name in changes:
+                    if action == "add" and label_name not in t.labels:
+                        t.labels.append(label_name)
+                    elif action == "remove" and label_name in t.labels:
+                        t.labels.remove(label_name)
+
+                # Send final label set to API
+                final_labels = list(t.labels)
+                self._update_task_display()
+                self.notify(f"Labels updated", timeout=2)
+                self.run_worker(self._do_set_labels(task_id, final_labels))
                 break
 
-        self._update_task_display()
-        self.notify(f"Tagged @{label_name}", timeout=2)
-        self.run_worker(self._do_tag_task(task_id, label_name, current_labels))
-
-    async def _do_tag_task(
-        self, task_id: str, label_name: str, current_labels: list[str]
-    ) -> None:
+    async def _do_set_labels(self, task_id: str, labels: list[str]) -> None:
         if self._client:
-            success = self._client.add_label_to_task(task_id, label_name, current_labels)
+            success = self._client.set_task_labels(task_id, labels)
             if not success:
-                self.notify("Failed to tag task", severity="error")
+                self.notify("Failed to update labels", severity="error")
 
     def action_add_task(self) -> None:
         header = "Today"
