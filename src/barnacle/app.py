@@ -30,12 +30,30 @@ SIDEBAR_STEP = 2
 
 
 from functools import partial  # noqa: E402
+from textual.command import Provider, Hits, Hit, DiscoveryHit
+
+
+class BarnacleCommandProvider(Provider):
+    """Command palette provider with controlled ordering."""
+
+    async def discover(self) -> Hits:
+        # Yield in exact order — no sorting
+        for name, help_text, callback, discover in self.app.get_system_commands(self.screen):
+            if discover:
+                yield DiscoveryHit(name, callback, help=help_text)
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for name, help_text, callback, *_ in self.app.get_system_commands(self.screen):
+            if (match := matcher.match(name)) > 0:
+                yield Hit(match, matcher.highlight(name), callback, help=help_text)
 
 
 class BarnacleApp(App):
     """Todoist TUI sidebar."""
 
     TITLE = "Barnacle"
+    COMMANDS = {BarnacleCommandProvider}
 
     BINDINGS = [
         # Task actions (shown in footer row 1)
@@ -96,33 +114,13 @@ class BarnacleApp(App):
             self._poll_timer = self.set_interval(interval, self._auto_refresh)
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
-        # Label (open label dialog for selected task)
+        # 1. Label
         yield SystemCommand(
             "Label",
             "Toggle labels on the selected task",
             self.action_tag_task,
         )
-        # Theme switchers
-        for name in available_themes():
-            yield SystemCommand(
-                f"Theme: {name.title()}",
-                f"Switch to the {name} theme",
-                partial(self.switch_theme, name),
-            )
-        # Maximize/Minimize
-        if screen.maximized is not None:
-            yield SystemCommand(
-                "Minimize",
-                "Restore the widget to normal size",
-                screen.action_minimize,
-            )
-        elif screen.focused is not None and screen.focused.allow_maximize:
-            yield SystemCommand(
-                "Maximize",
-                "Maximize the focused widget",
-                screen.action_maximize,
-            )
-        # Keys
+        # 2. Keys
         if screen.query("HelpPanel"):
             yield SystemCommand(
                 "Keys",
@@ -135,7 +133,14 @@ class BarnacleApp(App):
                 "Show help for keys and focused widget",
                 self.action_show_help_panel,
             )
-        # Quit
+        # 3. Themes
+        for name in available_themes():
+            yield SystemCommand(
+                f"Theme: {name.title()}",
+                f"Switch to the {name} theme",
+                partial(self.switch_theme, name),
+            )
+        # 4. Quit (always last)
         yield SystemCommand(
             "Quit",
             "Quit Barnacle",
