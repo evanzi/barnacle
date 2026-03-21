@@ -265,7 +265,6 @@ class BarnacleApp(App):
         }}
 
         #footer-row-2 {{
-            background: {t.surface_dim};
             background: {t.surface};
         }}
 
@@ -275,7 +274,7 @@ class BarnacleApp(App):
         }}
 
         #footer-nav {{
-            color: {t.dim};
+            color: {t.foreground};
             width: 1fr;
         }}
 
