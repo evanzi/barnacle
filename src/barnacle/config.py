@@ -19,9 +19,11 @@ DEFAULT_CONFIG = """\
 # Barnacle Configuration
 # https://github.com/evanzi/barnacle
 
-# Built-in themes: ghostty (default), tomorrow-night, nord, monokai
+# Built-in themes: tomorrow-night (default), nord, monokai, dracula,
+#   catppuccin-mocha, github-dark, github-light, solarized-dark,
+#   tokyo-night, gruvbox-dark
 # Or define a custom theme below in [themes.yourname]
-theme = "ghostty"
+theme = "tomorrow-night"
 
 [ui]
 # Default view on launch: "today", "inbox", or a project name

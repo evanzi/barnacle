@@ -77,4 +77,7 @@ def available_themes() -> list[str]:
 
 
 # Import themes to trigger registration
-from barnacle.themes import ghostty, nord, monokai  # noqa: E402, F401
+from barnacle.themes import tomorrow_night, nord, monokai  # noqa: E402, F401
+from barnacle.themes import github_dark, github_light  # noqa: E402, F401
+from barnacle.themes import catppuccin_mocha, dracula  # noqa: E402, F401
+from barnacle.themes import solarized_dark, tokyo_night, gruvbox_dark  # noqa: E402, F401

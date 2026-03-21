@@ -10,7 +10,7 @@ A minimal Todoist TUI sidebar for your terminal. Designed to run in a split pane
 - **Task actions**: add, complete, postpone, move between projects, toggle labels
 - **Priority sorting**: tasks sorted by priority (p1 red on top, cascading to p4)
 - **Priority colors**: p1 red, p2 orange, p3 yellow, p4 white
-- **Built-in themes**: Ghostty/Tomorrow Night (default), Nord, Monokai
+- **Built-in themes**: Tomorrow Night (default), Nord, Monokai, Dracula, Catppuccin Mocha, GitHub Dark, GitHub Light, Solarized Dark, Tokyo Night, Gruvbox Dark
 - **Custom themes**: define your own color palette in config
 - **Command palette**: switch themes at runtime via Ctrl+P
 - **Mouse and keyboard navigation** with wrap-around on lists
@@ -64,9 +64,11 @@ pipx install git+https://github.com/evanzi/barnacle.git
 Config file: `~/.config/barnacle/config.toml` (created on first run)
 
 ```toml
-# Built-in themes: ghostty (default), tomorrow-night, nord, monokai
+# Built-in themes: tomorrow-night (default), nord, monokai, dracula,
+#   catppuccin-mocha, github-dark, github-light, solarized-dark,
+#   tokyo-night, gruvbox-dark
 # Or use a custom theme name defined below
-theme = "ghostty"
+theme = "tomorrow-night"
 
 [ui]
 # Default view on launch: "today", "inbox", or a project name

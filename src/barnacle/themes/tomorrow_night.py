@@ -1,9 +1,9 @@
-"""Ghostty default theme (Tomorrow Night palette)."""
+"""Tomorrow Night color theme (default)."""
 
 from barnacle.themes import Theme, register_theme
 
 theme = Theme(
-    name="ghostty",
+    name="tomorrow-night",
 
     # Base - Tomorrow Night
     background="#282C34",
@@ -47,8 +47,3 @@ theme = Theme(
 )
 
 register_theme(theme)
-
-# Register alias so users can find it by either name
-from dataclasses import replace
-tomorrow_night = replace(theme, name="tomorrow-night")
-register_theme(tomorrow_night)
