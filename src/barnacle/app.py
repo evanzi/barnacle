@@ -230,7 +230,12 @@ class BarnacleApp(App):
             background: {t.surface};
         }}
 
-        #footer-actions, #footer-nav {{
+        #footer-actions {{
+            color: {t.accent};
+            width: 1fr;
+        }}
+
+        #footer-nav {{
             color: {t.dim};
             width: 1fr;
         }}
@@ -330,11 +335,14 @@ class BarnacleApp(App):
             self.query_one("#footer-row-2").styles.background = t.surface
         except Exception:
             pass
-        for w in ("#footer-actions", "#footer-nav"):
-            try:
-                self.query_one(w).styles.color = t.dim
-            except Exception:
-                pass
+        try:
+            self.query_one("#footer-actions").styles.color = t.accent
+        except Exception:
+            pass
+        try:
+            self.query_one("#footer-nav").styles.color = t.dim
+        except Exception:
+            pass
 
         # Re-add theme CSS so new items (after refresh) also get themed
         raw_css = self._build_theme_css(self._theme_colors)
@@ -442,10 +450,14 @@ class BarnacleApp(App):
         if self._sidebar_visible:
             project_list = self.query_one("#project-list", ListView)
             project_list.focus()
+            if project_list.index is None or project_list.index < 0:
+                project_list.index = 0
 
     def action_focus_tasks(self) -> None:
         task_list_view = self.query_one("#task-list-view", ListView)
         task_list_view.focus()
+        if task_list_view.children:
+            task_list_view.index = 0
 
     def action_complete_task(self) -> None:
         task_list = self.query_one("#task-list", TaskList)
