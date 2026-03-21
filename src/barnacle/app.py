@@ -143,6 +143,18 @@ class BarnacleApp(App):
             color: {t.highlight_fg};
         }}
 
+        .sidebar-sep-line {{
+            width: 100%;
+            border-bottom: solid {t.border};
+            height: 1;
+        }}
+
+        SidebarSeparator {{
+            height: 1;
+            max-height: 1;
+            background: {t.surface_dim};
+        }}
+
         #task-header {{
             background: {t.surface};
             color: {t.accent};

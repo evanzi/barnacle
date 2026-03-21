@@ -12,6 +12,8 @@ from textual.widgets import Label, ListItem, ListView
 from barnacle.models import Project
 from barnacle.widgets.wrap_list import WrapListView
 
+VIRTUAL_IDS = {"today", "upcoming"}
+
 
 class ProjectItem(ListItem):
     """A single project entry in the sidebar."""
@@ -19,7 +21,6 @@ class ProjectItem(ListItem):
     def __init__(self, project: Project) -> None:
         super().__init__()
         self.project = project
-        depth = 0
         self._project_id = project.id
         self._display_name = project.name
 
@@ -27,6 +28,42 @@ class ProjectItem(ListItem):
         label = Label(self._display_name)
         label.add_class("project-label")
         yield label
+
+
+class SidebarSeparator(ListItem):
+    """A thin visual separator line in the sidebar."""
+
+    DEFAULT_CSS = """
+    SidebarSeparator {
+        height: 1;
+        padding: 0;
+    }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.disabled = True
+
+    def compose(self) -> ComposeResult:
+        yield Label("", classes="sidebar-sep-line")
+
+
+class SidebarSectionLabel(ListItem):
+    """A section header label (e.g. 'Favorites') in the sidebar."""
+
+    DEFAULT_CSS = """
+    SidebarSectionLabel {
+        height: 1;
+        padding: 0 1;
+    }
+    """
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.disabled = True
+
+    def compose(self) -> ComposeResult:
+        yield Label("")
 
 
 class ProjectSelected(Message):
@@ -59,11 +96,44 @@ class Sidebar(Widget):
         self._projects = projects
         list_view = self.query_one("#project-list", ListView)
         list_view.clear()
-        for p in self._projects:
+
+        # Split into groups
+        virtual = []
+        favorites = []
+        regular = []
+
+        for p in projects:
+            if p.id in VIRTUAL_IDS:
+                virtual.append(p)
+            elif p.is_favorite:
+                favorites.append(p)
+            else:
+                regular.append(p)
+
+        # Virtual views (Today, Upcoming)
+        for p in virtual:
             item = ProjectItem(p)
             if p.id == self.selected_id:
                 item.add_class("selected-project")
             list_view.append(item)
+
+        # Separator + Favorites
+        if favorites:
+            list_view.append(SidebarSeparator())
+            for p in favorites:
+                item = ProjectItem(p)
+                if p.id == self.selected_id:
+                    item.add_class("selected-project")
+                list_view.append(item)
+
+        # Separator + Regular projects
+        if regular:
+            list_view.append(SidebarSeparator())
+            for p in regular:
+                item = ProjectItem(p)
+                if p.id == self.selected_id:
+                    item.add_class("selected-project")
+                list_view.append(item)
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         if isinstance(event.item, ProjectItem):
