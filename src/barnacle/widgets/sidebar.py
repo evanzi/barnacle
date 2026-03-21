@@ -10,6 +10,7 @@ from textual.widget import Widget
 from textual.widgets import Label, ListItem, ListView
 
 from barnacle.models import Project
+from barnacle.widgets.wrap_list import WrapListView
 
 
 class ProjectItem(ListItem):
@@ -48,7 +49,7 @@ class Sidebar(Widget):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="sidebar-scroll"):
-            lv = ListView(id="project-list")
+            lv = WrapListView(id="project-list")
             yield lv
 
     def on_mount(self) -> None:

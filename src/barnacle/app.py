@@ -6,32 +6,63 @@ from pathlib import Path
 
 from textual.app import App, ComposeResult
 from textual.containers import Vertical
-from textual.widgets import Footer, Label
+from textual.widgets import Footer, Label, ListView
 from textual.timer import Timer
 
 from barnacle.api import TodoistClient
 from barnacle.config import Config
 from barnacle.models import AppState
-from barnacle.themes import Theme, get_theme
+from barnacle.themes import Theme, get_theme, available_themes
+
+from textual.command import Provider, Hit, Hits
 from barnacle.widgets.dialogs import AddTaskDialog
 from barnacle.widgets.sidebar import ProjectSelected, Sidebar
 from barnacle.widgets.task_list import TaskList
 
-
 CSS_PATH = Path(__file__).parent / "css" / "app.tcss"
+
+SIDEBAR_MIN_WIDTH = 12
+SIDEBAR_MAX_WIDTH = 50
+SIDEBAR_STEP = 2
+
+
+class ThemeCommands(Provider):
+    """Command palette provider for switching Barnacle themes."""
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for name in available_themes():
+            label = f"Theme: {name.title()}"
+            score = matcher.match(label)
+            if score > 0:
+                yield Hit(
+                    score,
+                    matcher.highlight(label),
+                    partial(self.app.switch_theme, name),
+                    help=f"Switch to {name} theme",
+                )
+
+
+from functools import partial  # noqa: E402
 
 
 class BarnacleApp(App):
     """Todoist TUI sidebar."""
 
     TITLE = "Barnacle"
+    COMMANDS = App.COMMANDS | {ThemeCommands}
 
     BINDINGS = [
         ("r", "refresh", "Refresh"),
         ("a", "add_task", "Add Task"),
+        ("t", "set_today", "Today"),
         ("c", "complete_task", "Complete"),
         ("p", "postpone_task", "Postpone"),
         ("[", "toggle_sidebar", "Sidebar"),
+        ("less_than_sign", "shrink_sidebar", "Narrow"),
+        ("greater_than_sign", "grow_sidebar", "Widen"),
+        ("left", "focus_sidebar"),
+        ("right", "focus_tasks"),
         ("q", "quit", "Quit"),
     ]
 
@@ -42,6 +73,7 @@ class BarnacleApp(App):
         self._client: TodoistClient | None = None
         self._state = AppState()
         self._sidebar_visible = self._config.ui.show_sidebar
+        self._sidebar_width = self._config.ui.sidebar_width
         self._poll_timer: Timer | None = None
 
     def compose(self) -> ComposeResult:
@@ -71,11 +103,9 @@ class BarnacleApp(App):
             interval = self._config.behavior.auto_poll_minutes * 60
             self._poll_timer = self.set_interval(interval, self._auto_refresh)
 
-    def _apply_theme(self) -> None:
-        t = self._theme_colors
-        self.dark = True
-
-        raw_css = f"""
+    def _build_theme_css(self, theme: Theme) -> str:
+        t = theme
+        return f"""
         Screen {{
             background: {t.background};
             color: {t.foreground};
@@ -84,7 +114,15 @@ class BarnacleApp(App):
         #sidebar {{
             background: {t.surface_dim};
             border-right: solid {t.border};
-            width: {self._config.ui.sidebar_width};
+            width: {self._sidebar_width};
+        }}
+
+        #sidebar-scroll {{
+            background: {t.surface_dim};
+        }}
+
+        #project-list {{
+            background: {t.surface_dim};
         }}
 
         #project-list > ListItem {{
@@ -104,6 +142,10 @@ class BarnacleApp(App):
         #task-header {{
             background: {t.surface};
             color: {t.accent};
+        }}
+
+        #task-area {{
+            background: {t.background};
         }}
 
         #task-list-view {{
@@ -192,7 +234,46 @@ class BarnacleApp(App):
             border: solid {t.accent};
         }}
         """
+
+    def _apply_theme(self) -> None:
+        self.dark = True
+        raw_css = self._build_theme_css(self._theme_colors)
         self.stylesheet.add_source(raw_css)
+
+    def switch_theme(self, theme_name: str) -> None:
+        """Switch to a different theme at runtime."""
+        self._theme_colors = get_theme(theme_name)
+        t = self._theme_colors
+
+        # Apply colors directly to widgets for instant update
+        self.screen.styles.background = t.background
+        self.screen.styles.color = t.foreground
+
+        sidebar = self.query_one("#sidebar")
+        sidebar.styles.background = t.surface_dim
+        sidebar.styles.border_right = ("solid", t.border)
+
+        for w in ("#sidebar-scroll", "#project-list"):
+            try:
+                self.query_one(w).styles.background = t.surface_dim
+            except Exception:
+                pass
+
+        self.query_one("#task-header").styles.background = t.surface
+        self.query_one("#task-header").styles.color = t.accent
+
+        for w in ("#task-area", "#task-list-view"):
+            try:
+                self.query_one(w).styles.background = t.background
+            except Exception:
+                pass
+
+        # Re-add theme CSS for new items and refreshes
+        raw_css = self._build_theme_css(self._theme_colors)
+        self.stylesheet.add_source(raw_css)
+
+        self.refresh(layout=True)
+        self.notify(f"Theme: {theme_name}", timeout=2)
 
     async def _initial_load(self) -> None:
         await self._do_refresh()
@@ -263,6 +344,29 @@ class BarnacleApp(App):
         else:
             sidebar.add_class("collapsed")
 
+    def action_shrink_sidebar(self) -> None:
+        new_width = max(SIDEBAR_MIN_WIDTH, self._sidebar_width - SIDEBAR_STEP)
+        if new_width != self._sidebar_width:
+            self._sidebar_width = new_width
+            sidebar = self.query_one("#sidebar")
+            sidebar.styles.width = new_width
+
+    def action_grow_sidebar(self) -> None:
+        new_width = min(SIDEBAR_MAX_WIDTH, self._sidebar_width + SIDEBAR_STEP)
+        if new_width != self._sidebar_width:
+            self._sidebar_width = new_width
+            sidebar = self.query_one("#sidebar")
+            sidebar.styles.width = new_width
+
+    def action_focus_sidebar(self) -> None:
+        if self._sidebar_visible:
+            project_list = self.query_one("#project-list", ListView)
+            project_list.focus()
+
+    def action_focus_tasks(self) -> None:
+        task_list_view = self.query_one("#task-list-view", ListView)
+        task_list_view.focus()
+
     def action_complete_task(self) -> None:
         task_list = self.query_one("#task-list", TaskList)
         task = task_list.get_selected_task()
@@ -295,6 +399,24 @@ class BarnacleApp(App):
             success = self._client.postpone_task(task_id, due_string)
             if not success:
                 self.notify("Failed to postpone task", severity="error")
+
+    def action_set_today(self) -> None:
+        task_list = self.query_one("#task-list", TaskList)
+        task = task_list.get_selected_task()
+        if not task or task.pending_complete or task.pending_postpone:
+            return
+        from datetime import date
+        task.due_date = date.today().isoformat()
+        task.due_string = "today"
+        self._update_task_display()
+        if self._client:
+            self.run_worker(self._do_set_today(task.id))
+
+    async def _do_set_today(self, task_id: str) -> None:
+        if self._client:
+            success = self._client.set_due_today(task_id)
+            if not success:
+                self.notify("Failed to set task to today", severity="error")
 
     def action_add_task(self) -> None:
         header = "Today"

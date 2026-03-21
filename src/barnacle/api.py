@@ -88,6 +88,13 @@ class TodoistClient:
         except Exception:
             return None
 
+    def set_due_today(self, task_id: str) -> bool:
+        try:
+            self._api.update_task(task_id, due_string="today")
+            return True
+        except Exception:
+            return False
+
     def postpone_task(self, task_id: str, due_string: str = "next week") -> bool:
         try:
             self._api.update_task(task_id, due_string=due_string)

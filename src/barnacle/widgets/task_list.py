@@ -9,6 +9,7 @@ from textual.widget import Widget
 from textual.widgets import Label, ListItem, ListView
 
 from barnacle.models import Priority, Section, Task
+from barnacle.widgets.wrap_list import WrapListView
 
 
 class TaskItem(ListItem):
@@ -126,7 +127,7 @@ class TaskList(Widget):
 
     def compose(self) -> ComposeResult:
         yield Label(self._header, id="task-header")
-        yield ListView(id="task-list-view")
+        yield WrapListView(id="task-list-view")
 
     def update_tasks(
         self,
