@@ -8,42 +8,17 @@ from textual.widget import Widget
 from textual.widgets import Label
 
 
-class FooterKey(Widget):
-    """A single key hint in the footer."""
-
-    DEFAULT_CSS = """
-    FooterKey {
-        width: auto;
-        height: 1;
-        padding: 0 1;
-    }
-    """
-
-    def __init__(self, key: str, description: str, **kwargs) -> None:
-        super().__init__(**kwargs)
-        self._key = key
-        self._description = description
-
-    def compose(self) -> ComposeResult:
-        yield Label(f" {self._key} {self._description} ", markup=False)
-
-
 class BarnacleFooter(Widget):
     """Two-row footer with task actions on top and navigation on bottom."""
 
     DEFAULT_CSS = """
     BarnacleFooter {
         dock: bottom;
-        height: 3;
+        height: 2;
         width: 100%;
     }
 
     .footer-row {
-        height: 1;
-        width: 100%;
-    }
-
-    .footer-separator {
         height: 1;
         width: 100%;
     }
@@ -57,9 +32,7 @@ class BarnacleFooter(Widget):
                 id="footer-actions",
                 markup=False,
             )
-        # Separator
-        yield Label("", id="footer-sep", classes="footer-separator")
-        # Row 2: Navigation + palette
+        # Row 2: Navigation (border-top provides the visual separator)
         with Horizontal(id="footer-row-2", classes="footer-row"):
             yield Label(
                 " [r] Refresh  [[] Sidebar  [</>] Resize  [q] Quit",

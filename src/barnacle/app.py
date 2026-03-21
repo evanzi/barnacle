@@ -215,10 +215,7 @@ class BarnacleApp(App):
 
         #footer-row-2 {{
             background: {t.surface_dim};
-        }}
-
-        #footer-sep {{
-            background: {t.border};
+            background: {t.surface};
         }}
 
         #footer-actions, #footer-nav {{
@@ -277,7 +274,7 @@ class BarnacleApp(App):
         self._theme_colors = get_theme(theme_name)
         t = self._theme_colors
 
-        # Apply colors directly to widgets for instant update
+        # Apply colors to all major containers
         self.screen.styles.background = t.background
         self.screen.styles.color = t.foreground
 
@@ -300,6 +297,17 @@ class BarnacleApp(App):
             except Exception:
                 pass
 
+        # Update all project list items
+        from textual.widgets import ListItem
+        for item in self.query("#project-list > ListItem"):
+            item.styles.background = t.surface_dim
+            item.styles.color = t.foreground
+
+        # Update all task list items
+        for item in self.query("#task-list-view > ListItem"):
+            item.styles.background = t.background
+            item.styles.color = t.foreground
+
         # Footer
         for w in ("BarnacleFooter", "#footer-row-1", "#footer-row-2"):
             try:
@@ -307,7 +315,7 @@ class BarnacleApp(App):
             except Exception:
                 pass
         try:
-            self.query_one("#footer-sep").styles.background = t.border
+            self.query_one("#footer-row-2").styles.background = t.surface
         except Exception:
             pass
         for w in ("#footer-actions", "#footer-nav"):
@@ -316,7 +324,7 @@ class BarnacleApp(App):
             except Exception:
                 pass
 
-        # Re-add theme CSS for new items and refreshes
+        # Re-add theme CSS so new items (after refresh) also get themed
         raw_css = self._build_theme_css(self._theme_colors)
         self.stylesheet.add_source(raw_css)
 
@@ -365,17 +373,27 @@ class BarnacleApp(App):
     def _update_task_display(self) -> None:
         pid = self._state.selected_project_id
         tasks = self._state.get_tasks_for_project(pid)
-        sections = self._state.get_sections_for_project(pid) if pid not in ("today", "inbox") else []
 
-        # Find header name
+        # Determine sections and header
         header = "Today"
+        sections = []
+        date_groups = None
+
+        if pid == "upcoming":
+            date_groups = self._state.get_upcoming_date_groups()
+        elif pid not in ("today",):
+            sections = self._state.get_sections_for_project(pid)
+
         for p in self._state.projects:
             if p.id == pid:
                 header = p.name
                 break
 
         task_list = self.query_one("#task-list", TaskList)
-        task_list.update_tasks(tasks, sections, header)
+        if date_groups is not None:
+            task_list.update_tasks_grouped(date_groups, header)
+        else:
+            task_list.update_tasks(tasks, sections, header)
 
     def on_project_selected(self, event: ProjectSelected) -> None:
         self._state.selected_project_id = event.project_id
@@ -437,9 +455,13 @@ class BarnacleApp(App):
         if not task or task.pending_postpone or task.pending_complete:
             return
         task.pending_postpone = True
+        # Update due date locally to approximate "next week" for display
+        due_string = self._config.behavior.postpone_default
+        task.due_string = due_string
+        from datetime import date, timedelta
+        task.due_date = (date.today() + timedelta(days=7)).isoformat()
         self._update_task_display()
         if self._client:
-            due_string = self._config.behavior.postpone_default
             self.run_worker(self._do_postpone(task.id, due_string))
 
     async def _do_postpone(self, task_id: str, due_string: str) -> None:
@@ -475,7 +497,7 @@ class BarnacleApp(App):
         # Build list of target projects (exclude Today virtual view and current project)
         targets = []
         for p in self._state.projects:
-            if p.id == "today":
+            if p.id in ("today", "upcoming"):
                 continue
             if p.id == task.project_id:
                 continue
@@ -537,7 +559,7 @@ class BarnacleApp(App):
             due = None
 
         pid = self._state.selected_project_id
-        project_id = pid if pid not in ("today", "inbox") else None
+        project_id = pid if pid not in ("today", "upcoming", "inbox") else None
 
         self.run_worker(self._do_add_task(content, project_id, due))
 

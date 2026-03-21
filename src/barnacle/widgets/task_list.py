@@ -163,6 +163,30 @@ class TaskList(Widget):
         for task in postponed_tasks:
             list_view.append(TaskItem(task))
 
+    def update_tasks_grouped(
+        self,
+        groups: list[tuple[str, list[Task]]],
+        header: str = "Upcoming",
+    ) -> None:
+        """Update with tasks grouped by date (for Upcoming view)."""
+        self._header = header
+        # Flatten for get_selected_task
+        self._tasks = []
+        for _, tasks in groups:
+            self._tasks.extend(tasks)
+        self._sections = []
+
+        header_label = self.query_one("#task-header", Label)
+        header_label.update(f" {header}")
+
+        list_view = self.query_one("#task-list-view", WrapListView)
+        list_view.clear()
+
+        for group_label, tasks in groups:
+            list_view.append(SectionHeader(group_label))
+            for task in tasks:
+                list_view.append(TaskItem(task))
+
     def _render_with_sections(
         self, list_view: ListView, tasks: list[Task]
     ) -> None:

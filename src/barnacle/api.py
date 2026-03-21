@@ -23,7 +23,7 @@ class TodoistClient:
 
     def fetch_projects(self) -> list[Project]:
         raw = self._collect_pages(self._api.get_projects())
-        projects = [Project.today()]
+        projects = [Project.today(), Project.upcoming()]
 
         # Find the real inbox and use its actual ID
         inbox_id = None

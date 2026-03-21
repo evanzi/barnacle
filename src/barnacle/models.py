@@ -33,7 +33,11 @@ class Project:
 
     @classmethod
     def today(cls) -> Project:
-        return cls(id="today", name="Today", order=-1)
+        return cls(id="today", name="Today", order=-2)
+
+    @classmethod
+    def upcoming(cls) -> Project:
+        return cls(id="upcoming", name="Upcoming", order=-1)
 
 
 @dataclass
@@ -84,6 +88,8 @@ class AppState:
     def get_tasks_for_project(self, project_id: str) -> list[Task]:
         if project_id == "today":
             return self._get_today_tasks()
+        if project_id == "upcoming":
+            return self._get_upcoming_tasks()
         return sorted(
             [t for t in self.tasks if t.project_id == project_id and not t.is_completed],
             key=lambda t: (t.section_id or "", t.order),
@@ -100,3 +106,44 @@ class AppState:
             if t.due_date and t.due_date <= today:
                 result.append(t)
         return sorted(result, key=lambda t: (t.due_date or "", t.order))
+
+    def _get_upcoming_tasks(self) -> list[Task]:
+        from datetime import date, timedelta
+
+        today_str = date.today().isoformat()
+        cutoff = (date.today() + timedelta(days=14)).isoformat()
+        result = []
+        for t in self.tasks:
+            if t.is_completed:
+                continue
+            if t.due_date:
+                # Normalize datetime to date for comparison
+                due_day = t.due_date.split("T")[0] if "T" in t.due_date else t.due_date
+                if today_str < due_day <= cutoff:
+                    result.append(t)
+        return sorted(result, key=lambda t: (t.due_date or "", t.order))
+
+    def get_upcoming_date_groups(self) -> list[tuple[str, list[Task]]]:
+        """Return upcoming tasks grouped by date for section headers."""
+        from datetime import date
+
+        tasks = self._get_upcoming_tasks()
+        groups: dict[str, list[Task]] = {}
+        for t in tasks:
+            # Normalize datetime strings to date-only for grouping
+            day = t.due_date or "No date"
+            if "T" in day:
+                day = day.split("T")[0]
+            groups.setdefault(day, []).append(t)
+
+        # Format date headers nicely
+        result = []
+        for day_str in sorted(groups.keys()):
+            day_tasks = groups[day_str]
+            try:
+                d = date.fromisoformat(day_str)
+                label = d.strftime("%A, %b %d")
+            except ValueError:
+                label = day_str
+            result.append((label, day_tasks))
+        return result

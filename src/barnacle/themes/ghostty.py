@@ -47,3 +47,8 @@ theme = Theme(
 )
 
 register_theme(theme)
+
+# Register alias so users can find it by either name
+from dataclasses import replace
+tomorrow_night = replace(theme, name="tomorrow-night")
+register_theme(tomorrow_night)
