@@ -48,23 +48,6 @@ class SidebarSeparator(ListItem):
         yield Label("", classes="sidebar-sep-line")
 
 
-class SidebarSectionLabel(ListItem):
-    """A section header label (e.g. 'Favorites') in the sidebar."""
-
-    DEFAULT_CSS = """
-    SidebarSectionLabel {
-        height: 1;
-        padding: 0 1;
-    }
-    """
-
-    def __init__(self, text: str) -> None:
-        super().__init__()
-        self.disabled = True
-
-    def compose(self) -> ComposeResult:
-        yield Label("")
-
 
 class ProjectSelected(Message):
     """Emitted when a project is selected."""

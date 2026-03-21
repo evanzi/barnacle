@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from textual.app import ComposeResult
-from textual.containers import VerticalScroll
-from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Label, ListItem, ListView
 
@@ -100,22 +98,6 @@ class SectionHeader(ListItem):
         label = Label(f"  {self.section_name}", markup=False)
         label.add_class("section-header")
         yield label
-
-
-class TaskCompleted(Message):
-    """Emitted when a task is completed."""
-
-    def __init__(self, task_id: str) -> None:
-        super().__init__()
-        self.task_data_id = task_id
-
-
-class TaskPostponed(Message):
-    """Emitted when a task is postponed."""
-
-    def __init__(self, task_id: str) -> None:
-        super().__init__()
-        self.task_data_id = task_id
 
 
 class TaskList(Widget):

@@ -80,7 +80,7 @@ auto_poll_minutes = 0
 @dataclass
 class UIConfig:
     default_view: str = "today"
-    sidebar_width: int = 28
+    sidebar_width: int = 20
     show_sidebar: bool = True
 
 
@@ -103,7 +103,7 @@ THEME_FIELDS = [
 
 @dataclass
 class Config:
-    theme: str = "ghostty"
+    theme: str = "tomorrow-night"
     ui: UIConfig = field(default_factory=UIConfig)
     behavior: BehaviorConfig = field(default_factory=BehaviorConfig)
     custom_themes: dict = field(default_factory=dict)
@@ -123,10 +123,10 @@ class Config:
         themes_data = data.get("themes", {})
 
         config = cls(
-            theme=data.get("theme", "ghostty"),
+            theme=data.get("theme", "tomorrow-night"),
             ui=UIConfig(
                 default_view=ui_data.get("default_view", "today"),
-                sidebar_width=max(10, min(60, ui_data.get("sidebar_width", 28))),
+                sidebar_width=max(10, min(60, ui_data.get("sidebar_width", 20))),
                 show_sidebar=ui_data.get("show_sidebar", True),
             ),
             behavior=BehaviorConfig(
