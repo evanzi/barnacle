@@ -17,14 +17,29 @@ A minimal Todoist TUI sidebar for your terminal. Designed to run in a split pane
 
 ## Install
 
+### Homebrew (macOS)
+
+```bash
+brew tap evanzi/barnacle
+brew install barnacle
+```
+
+### pipx (any platform)
+
 ```bash
 pipx install git+https://github.com/evanzi/barnacle.git
+```
+
+### pip
+
+```bash
+pip install git+https://github.com/evanzi/barnacle.git
 ```
 
 ## Setup
 
 1. Get your Todoist API token from [Todoist Integrations](https://todoist.com/prefs/integrations)
-2. Export it:
+2. Add it to your shell profile (e.g. `~/.zshrc` or `~/.bashrc`):
    ```bash
    export TODOIST_API_TOKEN=your_token_here
    ```
@@ -32,6 +47,8 @@ pipx install git+https://github.com/evanzi/barnacle.git
    ```bash
    barnacle
    ```
+
+The API token is read from your environment and never stored or transmitted anywhere except to the Todoist API. It is not written to the config file or any logs.
 
 ## Keybindings
 
