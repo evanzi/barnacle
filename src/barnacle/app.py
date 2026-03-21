@@ -75,23 +75,9 @@ class BarnacleApp(App):
         yield BarnacleFooter()
 
     def on_mount(self) -> None:
-        # Register a transparent Textual-level theme so it doesn't
-        # override our CSS colors with its own palette
-        from textual.theme import Theme as TextualTheme
-        self.register_theme(
-            TextualTheme(
-                name="barnacle-transparent",
-                primary="ansi_default",
-                secondary="ansi_default",
-                background="ansi_default",
-                surface="ansi_default",
-                panel="ansi_default",
-                foreground="ansi_default",
-                boost="ansi_default",
-                dark=True,
-            )
-        )
-        self.theme = "barnacle-transparent"
+        # Register a Textual-level theme that matches our Barnacle theme
+        # so Textual's base layer doesn't fight our CSS
+        self._register_textual_theme()
         self._apply_theme()
         token = Config.get_api_token()
         if not token:
@@ -334,6 +320,25 @@ class BarnacleApp(App):
         }}
         """
 
+    def _register_textual_theme(self) -> None:
+        """Register a Textual-level theme that aligns with our Barnacle colors."""
+        from textual.theme import Theme as TextualTheme
+        t = self._theme_colors
+        self.register_theme(
+            TextualTheme(
+                name="barnacle",
+                primary=t.accent,
+                secondary=t.accent_dim,
+                background=t.background,
+                surface=t.surface,
+                panel=t.surface_dim,
+                foreground=t.foreground,
+                boost=t.surface_bright,
+                dark=True,
+            )
+        )
+        self.theme = "barnacle"
+
     def _apply_theme(self) -> None:
         self.dark = True
         raw_css = self._build_theme_css(self._theme_colors)
@@ -342,6 +347,7 @@ class BarnacleApp(App):
     def switch_theme(self, theme_name: str) -> None:
         """Switch to a different theme at runtime."""
         self._theme_colors = get_theme(theme_name)
+        self._register_textual_theme()
         raw_css = self._build_theme_css(self._theme_colors)
         self.stylesheet.add_source(raw_css, read_from="barnacle-theme")
         self.refresh_css(animate=False)
@@ -446,6 +452,9 @@ class BarnacleApp(App):
             sidebar.styles.width = new_width
 
     def action_focus_sidebar(self) -> None:
+        # Only switch panes on the main screen, not in modals/palette
+        if len(self.screen_stack) > 1:
+            return
         if self._sidebar_visible:
             project_list = self.query_one("#project-list", ListView)
             project_list.focus()
@@ -453,6 +462,9 @@ class BarnacleApp(App):
                 project_list.index = 0
 
     def action_focus_tasks(self) -> None:
+        # Only switch panes on the main screen, not in modals/palette
+        if len(self.screen_stack) > 1:
+            return
         task_list_view = self.query_one("#task-list-view", ListView)
         task_list_view.focus()
         if task_list_view.children:
