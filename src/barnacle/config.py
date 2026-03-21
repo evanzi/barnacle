@@ -28,7 +28,7 @@ theme = "ghostty"
 default_view = "today"
 
 # Sidebar width in columns (10-60)
-sidebar_width = 28
+sidebar_width = 20
 
 # Show sidebar on launch
 show_sidebar = true
