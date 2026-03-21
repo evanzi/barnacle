@@ -217,6 +217,10 @@ class BarnacleApp(App):
             color: {t.priority_medium};
         }}
 
+        .priority-low {{
+            color: {t.priority_low};
+        }}
+
         BarnacleFooter {{
             background: {t.surface_dim};
         }}

@@ -104,7 +104,7 @@ class AppState:
             return self._get_tasks_by_label(project_id[6:])
         return sorted(
             [t for t in self.tasks if t.project_id == project_id and not t.is_completed],
-            key=lambda t: (t.section_id or "", t.order),
+            key=lambda t: (-t.priority, t.section_id or "", t.order),
         )
 
     def _get_tasks_by_label(self, label_name: str) -> list[Task]:
@@ -114,7 +114,7 @@ class AppState:
                 continue
             if label_name in t.labels:
                 result.append(t)
-        return sorted(result, key=lambda t: (t.due_date or "9999", t.order))
+        return sorted(result, key=lambda t: (-t.priority, t.due_date or "9999", t.order))
 
     def _get_today_tasks(self) -> list[Task]:
         from datetime import date
@@ -126,7 +126,7 @@ class AppState:
                 continue
             if t.due_date and t.due_date <= today:
                 result.append(t)
-        return sorted(result, key=lambda t: (t.due_date or "", t.order))
+        return sorted(result, key=lambda t: (-t.priority, t.due_date or "", t.order))
 
     def _get_upcoming_tasks(self) -> list[Task]:
         from datetime import date, timedelta
@@ -142,7 +142,7 @@ class AppState:
                 due_day = t.due_date.split("T")[0] if "T" in t.due_date else t.due_date
                 if today_str < due_day <= cutoff:
                     result.append(t)
-        return sorted(result, key=lambda t: (t.due_date or "", t.order))
+        return sorted(result, key=lambda t: (t.due_date or "", -t.priority, t.order))
 
     def get_upcoming_date_groups(self) -> list[tuple[str, list[Task]]]:
         """Return upcoming tasks grouped by date for section headers."""
@@ -157,10 +157,10 @@ class AppState:
                 day = day.split("T")[0]
             groups.setdefault(day, []).append(t)
 
-        # Format date headers nicely
+        # Format date headers nicely, sort tasks within each group by priority
         result = []
         for day_str in sorted(groups.keys()):
-            day_tasks = groups[day_str]
+            day_tasks = sorted(groups[day_str], key=lambda t: (-t.priority, t.order))
             try:
                 d = date.fromisoformat(day_str)
                 label = d.strftime("%A, %b %d")

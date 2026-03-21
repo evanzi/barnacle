@@ -34,6 +34,8 @@ class TaskItem(ListItem):
             Priority.URGENT: "priority-urgent",
             Priority.HIGH: "priority-high",
             Priority.MEDIUM: "priority-medium",
+            Priority.LOW: "priority-low",
+            Priority.NONE: "priority-low",
         }.get(self.task_data.priority)
         if pclass:
             label.add_class(pclass)

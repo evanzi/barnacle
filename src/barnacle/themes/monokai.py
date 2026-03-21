@@ -26,11 +26,11 @@ theme = Theme(
     accent="#66D9EF",
     accent_dim="#4EADC5",
 
-    # Priority
+    # Priority: p1=red, p2=orange, p3=yellow, p4=foreground
     priority_urgent="#F92672",
     priority_high="#FD971F",
     priority_medium="#E6DB74",
-    priority_low="#A6E22E",
+    priority_low="#F8F8F2",
 
     # Semantic
     success="#A6E22E",
