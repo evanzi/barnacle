@@ -94,3 +94,57 @@ class MoveTaskDialog(ModalScreen[str | None]):
 
     def action_cancel(self) -> None:
         self.dismiss(None)
+
+
+class LabelChoice(ListItem):
+    """A label option in the tag dialog."""
+
+    def __init__(self, label_name: str, already_applied: bool = False) -> None:
+        super().__init__()
+        self.label_name = label_name
+        self._already_applied = already_applied
+
+    def compose(self) -> ComposeResult:
+        prefix = "* " if self._already_applied else "  "
+        yield Label(f"  {prefix}@{self.label_name}", markup=False)
+
+
+class TagTaskDialog(ModalScreen[str | None]):
+    """Dialog for adding a label/tag to a task."""
+
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+    ]
+
+    def __init__(
+        self,
+        task_name: str,
+        labels: list[str],
+        current_labels: list[str],
+    ) -> None:
+        super().__init__()
+        self._task_name = task_name
+        self._labels = labels
+        self._current_labels = current_labels
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="move-task-dialog"):
+            truncated = self._task_name[:50] + ("..." if len(self._task_name) > 50 else "")
+            yield Label(f"Tag: {truncated}", id="dialog-title")
+            yield Label("Select label (* = already applied):", id="dialog-hint")
+            lv = ListView(id="move-project-list")
+            yield lv
+
+    def on_mount(self) -> None:
+        lv = self.query_one("#move-project-list", ListView)
+        for name in self._labels:
+            already = name in self._current_labels
+            lv.append(LabelChoice(name, already))
+        lv.focus()
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        if isinstance(event.item, LabelChoice):
+            self.dismiss(event.item.label_name)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)

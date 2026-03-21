@@ -28,7 +28,7 @@ class BarnacleFooter(Widget):
         # Row 1: Task actions
         with Horizontal(id="footer-row-1", classes="footer-row"):
             yield Label(
-                " [a] Add  [m] Move  [c] Complete  [t] Today  [p] Postpone ",
+                " [a] Add  [m] Move  [l] Tag  [c] Complete  [t] Today  [p] Postpone ",
                 id="footer-actions",
                 markup=False,
             )

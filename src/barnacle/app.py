@@ -15,7 +15,7 @@ from barnacle.models import AppState
 from barnacle.themes import Theme, get_theme, available_themes
 
 from textual.command import Provider, Hit, Hits
-from barnacle.widgets.dialogs import AddTaskDialog, MoveTaskDialog
+from barnacle.widgets.dialogs import AddTaskDialog, MoveTaskDialog, TagTaskDialog
 from barnacle.widgets.footer import BarnacleFooter
 from barnacle.widgets.sidebar import ProjectSelected, Sidebar
 from barnacle.widgets.task_list import TaskList
@@ -57,6 +57,7 @@ class BarnacleApp(App):
         # Task actions (shown in footer row 1)
         ("a", "add_task"),
         ("m", "move_task"),
+        ("l", "tag_task"),
         ("c", "complete_task"),
         ("t", "set_today"),
         ("p", "postpone_task"),
@@ -569,6 +570,48 @@ class BarnacleApp(App):
             success = self._client.move_task(task_id, project_id)
             if not success:
                 self.notify("Failed to move task", severity="error")
+
+    def action_tag_task(self) -> None:
+        task_list = self.query_one("#task-list", TaskList)
+        task = task_list.get_selected_task()
+        if not task or task.pending_complete:
+            return
+
+        # Get all label names sorted alphabetically
+        all_labels = sorted([l.name for l in self._state.labels])
+        if not all_labels:
+            self.notify("No labels found", timeout=2)
+            return
+
+        self.push_screen(
+            TagTaskDialog(task.content, all_labels, task.labels),
+            partial(self._on_task_tagged, task.id, task.labels),
+        )
+
+    def _on_task_tagged(
+        self, task_id: str, current_labels: list[str], label_name: str | None
+    ) -> None:
+        if not label_name or not self._client:
+            return
+
+        # Optimistic update
+        for t in self._state.tasks:
+            if t.id == task_id:
+                if label_name not in t.labels:
+                    t.labels.append(label_name)
+                break
+
+        self._update_task_display()
+        self.notify(f"Tagged @{label_name}", timeout=2)
+        self.run_worker(self._do_tag_task(task_id, label_name, current_labels))
+
+    async def _do_tag_task(
+        self, task_id: str, label_name: str, current_labels: list[str]
+    ) -> None:
+        if self._client:
+            success = self._client.add_label_to_task(task_id, label_name, current_labels)
+            if not success:
+                self.notify("Failed to tag task", severity="error")
 
     def action_add_task(self) -> None:
         header = "Today"

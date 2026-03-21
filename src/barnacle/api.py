@@ -100,6 +100,16 @@ class TodoistClient:
         except Exception:
             return None
 
+    def add_label_to_task(self, task_id: str, label_name: str, current_labels: list[str]) -> bool:
+        try:
+            new_labels = list(current_labels)
+            if label_name not in new_labels:
+                new_labels.append(label_name)
+            self._api.update_task(task_id, labels=new_labels)
+            return True
+        except Exception:
+            return False
+
     def move_task(self, task_id: str, project_id: str) -> bool:
         try:
             self._api.move_task(task_id, project_id=project_id)
