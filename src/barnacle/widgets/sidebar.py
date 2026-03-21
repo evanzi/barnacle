@@ -103,34 +103,16 @@ class Sidebar(Widget):
 
         fav_labels = favorite_labels or []
 
-        # Split into groups
-        virtual = []
-        fav_projects = []
-        regular = []
-
+        # All projects go in the top section (virtual views + all projects)
         for p in projects:
-            if p.id in VIRTUAL_IDS:
-                virtual.append(p)
-            elif p.is_favorite:
-                fav_projects.append(p)
-            else:
-                regular.append(p)
-
-        # Virtual views (Today, Upcoming)
-        for p in virtual:
             item = ProjectItem(p)
             if p.id == self.selected_id:
                 item.add_class("selected-project")
             list_view.append(item)
 
-        # Separator + Favorites (projects then labels)
-        if fav_projects or fav_labels:
+        # Separator + Favorite labels below
+        if fav_labels:
             list_view.append(SidebarSeparator())
-            for p in fav_projects:
-                item = ProjectItem(p)
-                if p.id == self.selected_id:
-                    item.add_class("selected-project")
-                list_view.append(item)
             for label in sorted(fav_labels, key=lambda l: l.order):
                 label_project = Project(
                     id=f"label:{label.name}",
@@ -139,15 +121,6 @@ class Sidebar(Widget):
                 )
                 item = ProjectItem(label_project)
                 if label_project.id == self.selected_id:
-                    item.add_class("selected-project")
-                list_view.append(item)
-
-        # Separator + Regular projects
-        if regular:
-            list_view.append(SidebarSeparator())
-            for p in regular:
-                item = ProjectItem(p)
-                if p.id == self.selected_id:
                     item.add_class("selected-project")
                 list_view.append(item)
 
