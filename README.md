@@ -1,19 +1,28 @@
 # Barnacle
 
-A minimal Todoist TUI sidebar for your terminal. Designed to run in a split pane alongside your editor or CLI tools.
+A minimal Todoist TUI sidebar for your terminal, designed to run in a split pane alongside your editor, AI harness, or other CLI tools.
+
+The Problem: For working with agents in the terminal, keeping the Todoist app running alongside is distracting and requires context switching. For tackling tasks with an agent, having the task list in terminal open and visible in-line helps to manage multiple agents or projects running concurrently. The app is not designed to allow task editing, but does allow for adding and postponing tasks. 
+
+The Doist CLI allows querying tasks, listing them, managing them, but only through commands, rather than through a UI. Barnacle provides a minimal terminal UI for working on tasks in the terminal in a focused manner, and sits on the side of your other terminal panes allowing you to manage tasks as you work. 
+
+Install using the instructions below, open a pane (left split is the intent), and leave it open while you work in your right pane or other splits. 
+
+Requires your TODOIST API key, instructions can be found here: https://www.todoist.com/help/articles/find-your-api-token-Jpzx9IIlB 
+
+Once installed, export your API key to your shell where it can be accessed by the app. 
 
 ## Features
 
 - **Two-pane layout** with collapsible, resizable project sidebar
-- **Smart views**: Today (with overdue), Upcoming (next 14 days grouped by date), per-project with sections
+- **Smart views**: Today (with overdue), Upcoming (next 14 days grouped by date), per-project with sections, modeled on the Todoist app.
 - **Favorite labels**: sidebar shows favorited Todoist labels as quick filters
 - **Task actions**: add, complete, postpone, move between projects, toggle labels
 - **Priority sorting**: tasks sorted by priority (p1 red on top, cascading to p4)
-- **Priority colors**: p1 red, p2 orange, p3 yellow, p4 white
 - **Built-in themes**: Tomorrow Night (default), Nord, Monokai, Dracula, Catppuccin Mocha, GitHub Dark, GitHub Light, Solarized Dark, Tokyo Night, Gruvbox Dark
-- **Custom themes**: define your own color palette in config
-- **Command palette**: switch themes at runtime via Ctrl+P
-- **Mouse and keyboard navigation** with wrap-around on lists
+- **Custom themes**: define your own color palette in config using the existing themes as a model to add your favorite.
+- **Command palette**: switch themes at runtime via Ctrl+P, and add Labels. 
+- **Mouse and keyboard navigation** with wrap-around on lists. Tasks descriptions are truncated to keep the list managable. 
 
 ## Install
 
